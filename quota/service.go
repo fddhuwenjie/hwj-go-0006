@@ -56,12 +56,36 @@ func (s *Service) Reserve(request ReserveRequest, now time.Time) (Reservation, e
 func (s *Service) ReserveBatch(requests []ReserveRequest, now time.Time) ([]Reservation, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	working := make(map[string]accountState, len(s.accounts))
+	for id, state := range s.accounts {
+		working[id] = state
+	}
+	seen := make(map[string]struct{}, len(requests))
+	for _, request := range requests {
+		state, ok := working[request.AccountID]
+		if !ok {
+			return nil, ErrAccountNotFound
+		}
+		if request.IdempotencyKey == "" || request.Amount <= 0 || request.TTL <= 0 {
+			return nil, errors.New("invalid reservation")
+		}
+		key := request.AccountID + "\x00" + request.IdempotencyKey
+		if _, ok := s.keys[key]; ok {
+			return nil, ErrDuplicateRequest
+		}
+		if _, ok := seen[key]; ok {
+			return nil, ErrDuplicateRequest
+		}
+		if state.limit-state.used-state.reserved < request.Amount {
+			return nil, ErrInsufficientQuota
+		}
+		state.reserved += request.Amount
+		working[request.AccountID] = state
+		seen[key] = struct{}{}
+	}
 	result := make([]Reservation, 0, len(requests))
 	for _, request := range requests {
-		reservation, err := s.reserveLocked(request, now.UTC())
-		if err != nil {
-			return nil, err
-		}
+		reservation, _ := s.reserveLocked(request, now.UTC())
 		result = append(result, reservation)
 	}
 	return result, nil
