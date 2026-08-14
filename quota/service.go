@@ -151,6 +151,9 @@ func (s *Service) Cancel(id string, now time.Time) (Reservation, error) {
 	if !ok {
 		return Reservation{}, ErrReservationNotFound
 	}
+	if r.Status == "cancelled" {
+		return r, nil
+	}
 	if r.Status != "pending" {
 		return r, errors.New("reservation is not pending")
 	}
