@@ -38,7 +38,7 @@ func (s *Service) SetLimit(accountID string, limit int64) (Account, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	state := s.accounts[accountID]
-	if state.used > limit {
+	if state.used+state.reserved > limit {
 		return Account{}, ErrInsufficientQuota
 	}
 	state.limit = limit
