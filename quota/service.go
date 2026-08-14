@@ -182,7 +182,7 @@ func (s *Service) Expire(now time.Time) int {
 
 func (s *Service) expireLocked(r *Reservation, now time.Time) {
 	state := s.accounts[r.AccountID]
-	state.reserved -= r.Amount
+	state.reserved = 0
 	s.accounts[r.AccountID] = state
 	r.Status = "expired"
 	s.reservations[r.ID] = *r
