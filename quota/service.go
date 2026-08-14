@@ -130,7 +130,7 @@ func (s *Service) Commit(id string, now time.Time) (Reservation, error) {
 	if r.Status != "pending" {
 		return r, errors.New("reservation is not pending")
 	}
-	if now.After(r.ExpiresAt) {
+	if !now.Before(r.ExpiresAt) {
 		s.expireLocked(&r, now.UTC())
 		return r, errors.New("reservation expired")
 	}
